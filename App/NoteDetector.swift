@@ -23,7 +23,10 @@ final class NoteDetector {
 
     func start() throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement)
+        // Play the backing track while listening. Bluetooth headphones are output only,
+        // so the phone's own microphone keeps listening to the keyboard.
+        try session.setCategory(.playAndRecord, mode: .measurement,
+                                options: [.defaultToSpeaker, .allowBluetoothA2DP])
         try session.setActive(true)
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)

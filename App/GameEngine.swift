@@ -22,11 +22,14 @@ final class GameEngine: ObservableObject {
     @Published private(set) var micDenied = false
     @Published var speed = 1.0
     @Published var sensitivity = 0.5
+    @Published var backingOn = true
 
     var onHit: (() -> Void)?
     var onMiss: (() -> Void)?
 
     private let detector = NoteDetector()
+    private var backing: AVAudioPlayer?
+    private let backingVolume: Float = 0.55
     private var startedAt = 0.0
     private var history: [Int: [Double]] = [:]
     private let leadIn = 4.0
@@ -59,12 +62,27 @@ final class GameEngine: ObservableObject {
         // Slider: 0 = needs loud playing, 1 = picks up very quiet playing.
         detector.floor = 0.008 * pow(0.03, sensitivity)
         do { try detector.start() } catch { return }
-        startedAt = CACurrentMediaTime()
+        // Start the track exactly when the count-in ends, at the chosen practice speed.
+        var delay = 0.0
+        if backingOn, let url = Bundle.main.url(forResource: "backing", withExtension: "m4a"),
+           let player = try? AVAudioPlayer(contentsOf: url) {
+            player.enableRate = true
+            player.rate = Float(speed)
+            player.volume = backingVolume
+            player.prepareToPlay()
+            player.play(atTime: player.deviceCurrentTime + leadIn / speed)
+            backing = player
+            // Headphones (Bluetooth especially) play late, so hold the notes back to match.
+            delay = AVAudioSession.sharedInstance().outputLatency
+        }
+        startedAt = CACurrentMediaTime() + delay
         running = true
         UIApplication.shared.isIdleTimerDisabled = true
     }
 
     func stop() {
+        backing?.stop()
+        backing = nil
         detector.stop()
         running = false
         UIApplication.shared.isIdleTimerDisabled = false

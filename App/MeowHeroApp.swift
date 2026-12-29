@@ -58,7 +58,7 @@ struct ContentView: View {
     }
 
     private var menu: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 8) {
             Text("Meow Meow Sad").font(.largeTitle.bold())
             if game.micDenied {
                 Text("Microphone is off. Turn it on in Settings > Meow Hero.")
@@ -71,6 +71,13 @@ struct ContentView: View {
             }
             .pickerStyle(.segmented)
             .frame(width: 260)
+            Toggle("Backing track", isOn: $game.backingOn)
+                .frame(width: 260)
+            if game.backingOn {
+                Text("Wear headphones, or the mic will score the backing track.")
+                    .font(.footnote)
+                    .foregroundColor(.orange)
+            }
             HStack {
                 Text("Mic sensitivity")
                 Slider(value: $game.sensitivity, in: 0...1).frame(width: 180)
@@ -79,7 +86,7 @@ struct ContentView: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
         }
-        .padding(24)
+        .padding(16)
         .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 18))
     }
 }

@@ -26,4 +26,6 @@ prefer a separate Apple ID for it.
 ## 3. Play
 Hold the phone sideways, near the keyboard's speaker, in a quiet room. Play in the same
 octaves as the tutorial (the panel's keys run from C2 to C6, middle C = C4).
+The backing track plays at 55%. Wear headphones (wired or Bluetooth): through the speaker,
+the mic hears the track and scores notes you did not play.
 Gray bonus notes never break your streak. If notes are missed, raise Mic sensitivity.
