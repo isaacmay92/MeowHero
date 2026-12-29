@@ -38,10 +38,10 @@ struct ContentView: View {
         .statusBarHidden(true)
         .onAppear {
             stage.scaleMode = .resizeFill
+            stage.game = game
             game.onHit = { [stage] in stage.cheer() }
             game.onMiss = { [stage] in stage.wince() }
         }
-        .onChange(of: game.speed) { stage.setBeat(0.767 / $0) }
     }
 
     private var scoreBoard: some View {
