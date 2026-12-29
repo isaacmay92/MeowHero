@@ -23,6 +23,10 @@ final class GameEngine: ObservableObject {
     @Published var speed = 1.0
     @Published var sensitivity = 0.5
     @Published var backingOn = true
+    // Muting only turns the volume down; the track keeps running, so it stays in sync.
+    @Published var muted = false {
+        didSet { backing?.volume = muted ? 0 : backingVolume }
+    }
 
     var onHit: (() -> Void)?
     var onMiss: (() -> Void)?
@@ -68,7 +72,7 @@ final class GameEngine: ObservableObject {
            let player = try? AVAudioPlayer(contentsOf: url) {
             player.enableRate = true
             player.rate = Float(speed)
-            player.volume = backingVolume
+            player.volume = muted ? 0 : backingVolume
             player.prepareToPlay()
             player.play(atTime: player.deviceCurrentTime + leadIn / speed)
             backing = player

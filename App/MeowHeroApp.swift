@@ -31,6 +31,8 @@ struct ContentView: View {
                 }
                 .padding(8)
 
+                if game.running && game.backingOn { muteButton }
+
                 if !game.running { menu }
             }
         }
@@ -55,6 +57,26 @@ struct ContentView: View {
         }
         .padding(10)
         .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    // Lower right corner, half transparent so the stage shows through.
+    private var muteButton: some View {
+        VStack {
+            Spacer()
+            HStack {
+                Spacer()
+                Button { game.muted.toggle() } label: {
+                    Image(systemName: game.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .font(.title2)
+                        .foregroundColor(.white)
+                        .frame(width: 56, height: 56)
+                        .background(Color.black, in: Circle())
+                }
+                .opacity(0.5)
+                .accessibilityLabel(game.muted ? "Unmute backing track" : "Mute backing track")
+            }
+        }
+        .padding(16)
     }
 
     private var menu: some View {
