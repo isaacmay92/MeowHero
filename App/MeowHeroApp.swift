@@ -18,11 +18,15 @@ struct ContentView: View {
                 // Back layer: the animated stage, on its own SpriteKit view at 30 fps.
                 SpriteView(scene: stage, preferredFramesPerSecond: 30)
                     .ignoresSafeArea()
+                    .allowsHitTesting(false)
 
                 // Front layer: notes and keyboard, upper right, see-through.
                 VStack {
                     HStack(alignment: .top) {
-                        scoreBoard
+                        VStack(alignment: .leading, spacing: 12) {
+                            scoreBoard
+                            if game.running && game.backingOn { muteButton }
+                        }
                         Spacer()
                         NotePanel(game: game)
                             .frame(width: geo.size.width * 0.56, height: geo.size.height * 0.68)
@@ -30,8 +34,6 @@ struct ContentView: View {
                     Spacer()
                 }
                 .padding(8)
-
-                if game.running && game.backingOn { muteButton }
 
                 if !game.running { menu }
             }
@@ -59,24 +61,19 @@ struct ContentView: View {
         .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
     }
 
-    // Lower right corner, half transparent so the stage shows through.
+    // Under the score, half transparent so the stage shows through.
     private var muteButton: some View {
-        VStack {
-            Spacer()
-            HStack {
-                Spacer()
-                Button { game.muted.toggle() } label: {
-                    Image(systemName: game.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                        .font(.title2)
-                        .foregroundColor(.white)
-                        .frame(width: 56, height: 56)
-                        .background(Color.black, in: Circle())
-                }
-                .opacity(0.5)
-                .accessibilityLabel(game.muted ? "Unmute backing track" : "Mute backing track")
-            }
+        Button { game.muted.toggle() } label: {
+            Image(systemName: game.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                .font(.title)
+                .foregroundColor(.white)
+                .frame(width: 72, height: 72)
+                .background(Color.black, in: Circle())
+                .contentShape(Rectangle())
         }
-        .padding(16)
+        .buttonStyle(.plain)
+        .opacity(0.5)
+        .accessibilityLabel(game.muted ? "Unmute backing track" : "Mute backing track")
     }
 
     private var menu: some View {
