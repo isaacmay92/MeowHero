@@ -1,0 +1,85 @@
+import SwiftUI
+import SpriteKit
+
+@main
+struct MeowHeroApp: App {
+    var body: some Scene {
+        WindowGroup { ContentView() }
+    }
+}
+
+struct ContentView: View {
+    @StateObject private var game = GameEngine()
+    @State private var stage = StageScene(size: CGSize(width: 844, height: 390))
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                // Back layer: the animated stage, on its own SpriteKit view at 30 fps.
+                SpriteView(scene: stage, preferredFramesPerSecond: 30)
+                    .ignoresSafeArea()
+
+                // Front layer: notes and keyboard, upper right, see-through.
+                VStack {
+                    HStack(alignment: .top) {
+                        scoreBoard
+                        Spacer()
+                        NotePanel(game: game)
+                            .frame(width: geo.size.width * 0.56, height: geo.size.height * 0.68)
+                    }
+                    Spacer()
+                }
+                .padding(8)
+
+                if !game.running { menu }
+            }
+        }
+        .preferredColorScheme(.dark)
+        .statusBarHidden(true)
+        .onAppear {
+            stage.scaleMode = .resizeFill
+            game.onHit = { [stage] in stage.cheer() }
+            game.onMiss = { [stage] in stage.wince() }
+        }
+        .onChange(of: game.speed) { stage.setBeat(0.767 / $0) }
+    }
+
+    private var scoreBoard: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Score \(game.score)").font(.title2.bold())
+            Text("Streak \(game.streak)")
+            Text("Hit \(game.hits) / \(game.judged)")
+            if game.running {
+                Button("Stop") { game.stop() }.buttonStyle(.bordered)
+            }
+        }
+        .padding(10)
+        .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var menu: some View {
+        VStack(spacing: 14) {
+            Text("Meow Meow Sad").font(.largeTitle.bold())
+            if game.micDenied {
+                Text("Microphone is off. Turn it on in Settings > Meow Hero.")
+                    .foregroundColor(.orange)
+            }
+            Picker("Speed", selection: $game.speed) {
+                Text("50%").tag(0.5)
+                Text("75%").tag(0.75)
+                Text("Full").tag(1.0)
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 260)
+            HStack {
+                Text("Mic sensitivity")
+                Slider(value: $game.sensitivity, in: 0...1).frame(width: 180)
+            }
+            Button("Play") { game.start() }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+        }
+        .padding(24)
+        .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 18))
+    }
+}

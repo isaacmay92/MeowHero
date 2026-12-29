@@ -1,0 +1,23 @@
+name: Build iPhone app
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - run: >
+          xcodebuild -project MeowHero.xcodeproj -scheme MeowHero -configuration Release
+          -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO build
+      - run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/MeowHero.app Payload/
+          zip -r MeowHero.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MeowHero-ipa
+          path: MeowHero.ipa
