@@ -11,6 +11,13 @@ struct Note: Decodable {
 
 enum Verdict { case pending, hit, missed }
 
+/// A short effect above a key: green for a hit, red and black for a miss.
+struct Burst {
+    let midi: Int
+    let good: Bool
+    let born: Double
+}
+
 final class GameEngine: ObservableObject {
     let notes: [Note]
     @Published private(set) var verdicts: [Verdict]
@@ -28,6 +35,7 @@ final class GameEngine: ObservableObject {
         didSet { backing?.volume = muted ? 0 : backingVolume }
     }
 
+    private(set) var bursts: [Burst] = []   // read by the note panel every frame
     var onHit: (() -> Void)?
     var onMiss: (() -> Void)?
 
@@ -63,6 +71,7 @@ final class GameEngine: ObservableObject {
         verdicts = Array(repeating: .pending, count: notes.count)
         score = 0; streak = 0; hits = 0; judged = 0
         history = [:]
+        bursts = []
         // Slider: 0 = needs loud playing, 1 = picks up very quiet playing.
         detector.floor = 0.008 * pow(0.03, sensitivity)
         do { try detector.start() } catch { return }
@@ -89,6 +98,7 @@ final class GameEngine: ObservableObject {
         backing = nil
         detector.stop()
         running = false
+        bursts = []
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
@@ -105,6 +115,8 @@ final class GameEngine: ObservableObject {
             heard[midi] = s
             history[midi] = Array((past + [s]).suffix(10))
         }
+        let clock = CACurrentMediaTime()
+        bursts.removeAll { clock - $0.born > 1 }
         var used: Set<Int> = []
         for i in notes.indices where verdicts[i] == .pending {
             let note = notes[i]
@@ -112,13 +124,18 @@ final class GameEngine: ObservableObject {
             if late < -0.2 { break }
             if late > 0.45 {
                 verdicts[i] = .missed
-                if note.hand != "B" { judged += 1; streak = 0; onMiss?() }
+                if note.hand != "B" {
+                    judged += 1; streak = 0
+                    bursts.append(Burst(midi: note.midi, good: false, born: clock))
+                    onMiss?()
+                }
             } else if rose.contains(note.midi) && !used.contains(note.midi) {
                 used.insert(note.midi)
                 verdicts[i] = .hit
                 streak += 1
                 score += (note.hand == "B" ? 25 : 50) * min(4, 1 + streak / 10)
                 if note.hand != "B" { hits += 1; judged += 1 }
+                bursts.append(Burst(midi: note.midi, good: true, born: clock))
                 onHit?()
             }
         }

@@ -1,4 +1,5 @@
 import SwiftUI
+import QuartzCore
 
 /// Falling notes plus keyboard. Keys run from C2 (MIDI 36) to C6 (84).
 struct NotePanel: View {
@@ -27,6 +28,77 @@ struct NotePanel: View {
         let before = (36..<midi).filter { !blacks.contains($0 % 12) }.count
         if blacks.contains(midi % 12) { return (CGFloat(before) * white - white * 0.3, white * 0.6) }
         return (CGFloat(before) * white, white)
+    }
+
+    /// A repeatable "random" number from 0 to 1, so each spark keeps its own path.
+    private func noise(_ n: Int) -> CGFloat {
+        let v = abs(sin(Double(n) * 12.9898) * 43758.5453)
+        return CGFloat(v - v.rounded(.down))
+    }
+
+    private func drawBurst(_ ctx: inout GraphicsContext, _ burst: Burst, age: Double,
+                           x: CGFloat, line: CGFloat, top: CGFloat, white: CGFloat) {
+        let t = CGFloat(age)
+        let fade = Double(1 - t)
+        let height = (line - top) * (0.45 + 0.2 * t)
+        let half = white * (1.2 + 2.3 * t)   // spreads outward as it ages
+        let rect = CGRect(x: x - half, y: line - height, width: half * 2, height: height)
+
+        // The bar: bright in the middle, fading upward.
+        let stops: [Gradient.Stop] = burst.good
+            ? [.init(color: .green.opacity(0), location: 0),
+               .init(color: .green.opacity(0.7), location: 0.3),
+               .init(color: Color(red: 0.85, green: 1, blue: 0.85), location: 0.5),
+               .init(color: .green.opacity(0.7), location: 0.7),
+               .init(color: .green.opacity(0), location: 1)]
+            : [.init(color: .black.opacity(0), location: 0),
+               .init(color: .black, location: 0.22),
+               .init(color: .red, location: 0.4),
+               .init(color: Color(red: 1, green: 0.92, blue: 0.8), location: 0.5),
+               .init(color: .red, location: 0.6),
+               .init(color: .black, location: 0.78),
+               .init(color: .black.opacity(0), location: 1)]
+        var bar = ctx
+        bar.opacity = fade
+        bar.clipToLayer { mask in
+            mask.fill(Path(rect), with: .linearGradient(
+                Gradient(colors: [.white.opacity(0), .white]),
+                startPoint: CGPoint(x: x, y: rect.minY), endPoint: CGPoint(x: x, y: rect.maxY)))
+        }
+        bar.fill(Path(rect), with: .linearGradient(
+            Gradient(stops: stops),
+            startPoint: CGPoint(x: rect.minX, y: line), endPoint: CGPoint(x: rect.maxX, y: line)))
+
+        var spark = ctx
+        spark.blendMode = .plusLighter
+        let seed = burst.midi * 97 + Int(burst.born.truncatingRemainder(dividingBy: 1000) * 10)
+        for i in 0..<18 {
+            let a = noise(seed + i * 3), b = noise(seed + i * 3 + 1), c = noise(seed + i * 3 + 2)
+            if burst.good {
+                // White sparkles drifting up around the bar and twinkling.
+                let px = x + (a - 0.5) * white * 5 + sin(t * 8 + c * 6) * 3
+                let py = line - b * height * 0.6 - t * height * (0.3 + 0.5 * c)
+                let r = (1.5 + 3 * c) * (0.6 + 0.4 * abs(sin(t * 20 + a * 6)))
+                var star = Path()
+                star.move(to: CGPoint(x: px, y: py - r))
+                for point in [CGPoint(x: px + r, y: py), CGPoint(x: px, y: py + r),
+                              CGPoint(x: px - r, y: py), CGPoint(x: px, y: py - r)] {
+                    star.addQuadCurve(to: point, control: CGPoint(x: px, y: py))
+                }
+                spark.fill(star, with: .color(.white.opacity(fade)))
+            } else {
+                // Yellow sparks thrown outward, then pulled down.
+                let vx = (a - 0.5) * white * 12
+                let vy = -(0.4 + b) * height * 1.3
+                func position(_ s: CGFloat) -> CGPoint {
+                    CGPoint(x: x + vx * s, y: line - 4 + vy * s + height * 1.5 * s * s)
+                }
+                var streak = Path()
+                streak.move(to: position(max(0, t - 0.07)))
+                streak.addLine(to: position(t))
+                spark.stroke(streak, with: .color(.yellow.opacity(fade)), lineWidth: 1 + c * 1.5)
+            }
+        }
     }
 
     private func draw(_ ctx: inout GraphicsContext, _ size: CGSize) {
@@ -64,6 +136,15 @@ struct NotePanel: View {
             }
         }
         ctx.fill(Path(CGRect(x: 0, y: line - 1, width: size.width, height: 2)), with: .color(.red))
+
+        let clock = CACurrentMediaTime()
+        for burst in game.bursts {
+            let age = (clock - burst.born) / 0.7   // 0 = just happened, 1 = gone
+            if age < 0 || age >= 1 { continue }
+            let k = keyRect(burst.midi, width: size.width)
+            drawBurst(&ctx, burst, age: age, x: k.x + k.w / 2, line: line, top: header,
+                      white: size.width / 29)
+        }
 
         // Header: what to play now and what comes next.
         var groups: [(start: Double, text: String)] = []
